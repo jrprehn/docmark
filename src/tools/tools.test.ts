@@ -32,6 +32,11 @@ describe("page tools", () => {
     expect(await pageText(merged, 2)).toContain("Beta");
   });
 
+  it("asks to unlock a password-protected PDF before combining", async () => {
+    const locked = await protectPdf(await labeled("Secret"), "user-secret");
+    await expect(mergePdfs([await labeled("Open"), locked])).rejects.toThrow("Unlock this PDF first before combining.");
+  });
+
   it("extracts, splits, inserts a blank page, rotates, and deletes", async () => {
     const source = await labeled("Page", 4);
     expect(parsePageRange("1-2, 4", 4)).toEqual([1, 2, 4]);
@@ -62,6 +67,15 @@ describe("convert, stamps, compress", () => {
     expect(await pageText(stamped)).toContain("26 Dec 2026");
   });
 
+  it("draws check, cross, and dot stamps without WinAnsi text", async () => {
+    const source = await labeled("Form");
+    for (const kind of ["check", "cross", "dot"] as const) {
+      const stamped = await applyStamp(source, { kind, page: 1 });
+      expect(stamped.byteLength).toBeGreaterThan(source.byteLength);
+      expect((await PDFDocument.load(stamped)).getPageCount()).toBe(1);
+    }
+  });
+
   it("rewrites a PDF without growing it wildly", async () => {
     const source = await labeled("Compress me", 2);
     const out = await compressPdf(source, "balanced");
@@ -83,6 +97,13 @@ describe("passwords", () => {
     expect(await pageText(unlocked)).toContain("Secret");
     const changed = await changePdfPassword(locked, "user-secret", "next-secret");
     expect(await pageText(changed, 1, "next-secret")).toContain("Secret");
+  });
+
+  it("accepts a password that starts with --", async () => {
+    const locked = await protectPdf(await labeled("Secret"), "--help");
+    expect(await pageText(locked, 1, "--help")).toContain("Secret");
+    const unlocked = await unlockPdf(locked, "--help");
+    expect(await pageText(unlocked)).toContain("Secret");
   });
 
   it("documents that pdf-lib 1.17.1 cannot encrypt", async () => {

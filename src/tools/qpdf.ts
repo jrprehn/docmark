@@ -66,7 +66,32 @@ export async function qpdfCompress(bytes: Uint8Array) {
 
 export async function qpdfEncrypt(bytes: Uint8Array, userPassword: string, ownerPassword = userPassword) {
   if (!userPassword) throw new Error("Enter a password.");
-  return runQpdf(["--encrypt", userPassword, ownerPassword || userPassword, "256"], bytes);
+  return runExclusive(async () => {
+    const qpdf = await engine();
+    qpdf.FS.writeFile("/in.pdf", bytes);
+    let status = 0;
+    try {
+      // The = form keeps passwords that start with "-" from being parsed as qpdf options.
+      status = qpdf.callMain([
+        "--encrypt",
+        `--user-password=${userPassword}`,
+        `--owner-password=${ownerPassword || userPassword}`,
+        "--bits=256",
+        "--",
+        "/in.pdf",
+        "/out.pdf",
+      ]);
+    } catch (error) {
+      throw new Error(error instanceof Error ? error.message : "qpdf couldn't process this PDF.");
+    }
+    if (status !== 0) throw new Error("qpdf couldn't process this PDF.");
+    const out = qpdf.FS.readFile("/out.pdf");
+    try {
+      qpdf.FS.unlink?.("/in.pdf");
+      qpdf.FS.unlink?.("/out.pdf");
+    } catch { /* MEMFS cleanup is best-effort. */ }
+    return out instanceof Uint8Array ? out : new Uint8Array(out);
+  });
 }
 
 export async function qpdfDecrypt(bytes: Uint8Array, password: string) {

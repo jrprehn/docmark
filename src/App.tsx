@@ -56,6 +56,7 @@ import { drawShapes, type Shape } from "./shapes";
 import { enableWheelPaging } from "./wheelPaging";
 import { LinkHistory, type HistoryState } from "./linkHistory";
 import { APP_NAME } from "./brand";
+import { createMenuBridge } from "./menuBridge";
 import { MenuBar, type MenuGroup } from "./MenuBar";
 import { CommandPalette, type PaletteCommand } from "./CommandPalette";
 import { QuickTasks, type QuickTask } from "./QuickTasks";
@@ -257,6 +258,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [toolDialog, setToolDialog] = useState<null | "compress" | "protect" | "unlock" | "change" | "extract" | "split" | "stamp">(null);
   const toolBusy = useRef(false);
+  const menuBridge = useRef(createMenuBridge());
   const insertedPdfs = useRef(new Set<PDFDocumentProxy>());
   useEffect(() => {
     const owned = insertedPdfs.current;
@@ -1433,49 +1435,51 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     { id: "palette-compress", label: "Compress", group: "Tools", run: () => setToolDialog("compress") },
   ];
 
+  menuBridge.current.setHandlers({
+    open: pickFile,
+    "open-url": openUrlDialog,
+    "open-recent": () => tabs.library(),
+    "save-copy": download,
+    combine: () => void combineFiles(),
+    "images-to-pdf": () => void imagesIntoPdf(),
+    protect: () => setToolDialog("protect"),
+    unlock: () => setToolDialog("unlock"),
+    print,
+    info: () => setDialog("info"),
+    close: () => void tabs.close(tabKey),
+    settings: () => setDialog("settings"),
+    find: () => setSearchOpen(true),
+    "zoom-in": () => zoom(1),
+    "zoom-out": () => zoom(-1),
+    "zoom-reset": () => setScaleValue("auto"),
+    sidebar: () => setSidebar(s => !s),
+    "quick-tasks": () => setQuickOpen(true),
+    inspector: () => setInspectorOpen(true),
+    palette: () => setPaletteOpen(true),
+    "tool-text": () => chooseTool("freetext"),
+    "insert-image": () => { void chooseTool("select", true); imageFile.current?.click(); },
+    stamp: () => setToolDialog("stamp"),
+    sign: startSigning,
+    organize: () => docRef.current && setPageDraft(startDraft(docRef.current.pdf.numPages)),
+    "rotate-page": () => void runTool("Rotated", bytes => rotatePagesSaved(bytes, [pageRef.current], 1), "rotated"),
+    "insert-blank": () => void runTool("Blank page inserted", bytes => insertBlankPage(bytes, pageRef.current), "pages"),
+    extract: () => setToolDialog("extract"),
+    split: () => setToolDialog("split"),
+    "delete-page": () => void runTool("Page deleted", bytes => deletePagesSaved(bytes, [pageRef.current]), "pages"),
+    compress: () => setToolDialog("compress"),
+    ocr: () => void makeSearchable(),
+    "pdf-to-images": () => void exportImages(),
+    "export-text": () => void exportTextFile(),
+    "export-outline": () => void exportOutlineFile(),
+    flatten: () => void runTool("Flattened", bytes => flattenPdf(bytes), "flat"),
+    shortcuts: () => setDialog("shortcuts"),
+    about: () => setDialog("about"),
+  });
+
   useEffect(() => window.folioDesktop?.onMenuCommand?.(command => {
-    const run: Record<string, () => void> = {
-      open: pickFile,
-      "open-url": openUrlDialog,
-      "open-recent": () => tabs.library(),
-      "save-copy": download,
-      combine: () => void combineFiles(),
-      "images-to-pdf": () => void imagesIntoPdf(),
-      protect: () => setToolDialog("protect"),
-      unlock: () => setToolDialog("unlock"),
-      print,
-      info: () => setDialog("info"),
-      close: () => void tabs.close(tabKey),
-      settings: () => setDialog("settings"),
-      find: () => setSearchOpen(true),
-      "zoom-in": () => zoom(1),
-      "zoom-out": () => zoom(-1),
-      "zoom-reset": () => setScaleValue("auto"),
-      sidebar: () => setSidebar(s => !s),
-      "quick-tasks": () => setQuickOpen(true),
-      inspector: () => setInspectorOpen(true),
-      palette: () => setPaletteOpen(true),
-      "tool-text": () => chooseTool("freetext"),
-      "insert-image": () => { void chooseTool("select", true); imageFile.current?.click(); },
-      stamp: () => setToolDialog("stamp"),
-      sign: startSigning,
-      organize: () => docRef.current && setPageDraft(startDraft(docRef.current.pdf.numPages)),
-      "rotate-page": () => void runTool("Rotated", bytes => rotatePagesSaved(bytes, [pageRef.current], 1), "rotated"),
-      "insert-blank": () => void runTool("Blank page inserted", bytes => insertBlankPage(bytes, pageRef.current), "pages"),
-      extract: () => setToolDialog("extract"),
-      split: () => setToolDialog("split"),
-      "delete-page": () => void runTool("Page deleted", bytes => deletePagesSaved(bytes, [pageRef.current]), "pages"),
-      compress: () => setToolDialog("compress"),
-      ocr: () => void makeSearchable(),
-      "pdf-to-images": () => void exportImages(),
-      "export-text": () => void exportTextFile(),
-      "export-outline": () => void exportOutlineFile(),
-      flatten: () => void runTool("Flattened", bytes => flattenPdf(bytes), "flat"),
-      shortcuts: () => setDialog("shortcuts"),
-      about: () => setDialog("about"),
-    };
-    run[command]?.();
-  }), [tabKey]);
+    if (tabs.active !== tabKey) return;
+    menuBridge.current.dispatch(command);
+  }), [tabKey, tabs]);
 
   // ── Keyboard shortcuts ──────────────────────────────────────────────
   useEffect(() => {
@@ -1731,7 +1735,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
                 </button>
               ))}
               <button onClick={startSigning} aria-label="Sign" title="Add a signature"><Icon name="signature" size={16} /><span>Sign</span></button>
-              <button onClick={() => { setInspectorOpen(false); setHistoryOpen(false); setAiOpen(false); setQuickOpen(true); }} aria-label="Quick tasks" title={keys("Quick tasks (Ctrl+K)")}><Icon name="grid" size={16} /><span>Quick tasks</span></button>
+              <button onClick={() => { setInspectorOpen(false); setHistoryOpen(false); setAiOpen(false); setQuickOpen(true); }} aria-label="Quick tasks" title="Quick tasks"><Icon name="grid" size={16} /><span>Quick tasks</span></button>
               <button className={contentEditing ? "on edit-mode-toggle" : "edit-mode-toggle"} aria-pressed={contentEditing}
                 aria-label={contentEditing ? "Exit edit mode" : "Edit mode"} title={contentEditing ? "Exit edit mode" : "Edit existing text and images"}
                 onClick={() => contentEditing ? leaveEditMode() : chooseTool("select", true)}>

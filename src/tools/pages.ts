@@ -4,7 +4,16 @@ export async function mergePdfs(files: Uint8Array[]) {
   if (files.length < 1) throw new Error("Choose at least one PDF.");
   const out = await PDFDocument.create();
   for (const bytes of files) {
-    const src = await PDFDocument.load(bytes, { ignoreEncryption: false });
+    let src;
+    try {
+      src = await PDFDocument.load(bytes, { ignoreEncryption: false });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/encrypt/i.test(message) || (error as { name?: string }).name === "EncryptedPDFError") {
+        throw new Error("Unlock this PDF first before combining.");
+      }
+      throw error;
+    }
     const pages = await out.copyPages(src, src.getPageIndices());
     for (const page of pages) out.addPage(page);
   }

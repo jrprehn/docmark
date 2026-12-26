@@ -14,26 +14,26 @@ DocMark keeps Folio's MIT license and original copyright notice. Everyday tools 
 
 | Platform | Download | Updates |
 | --- | --- | --- |
-| **Windows** 10/11 (64-bit) | [Folio-Setup.exe](https://github.com/Forward-Future/folio-releases/releases/latest/download/Folio-Setup.exe) | Automatic |
-| **macOS** 12 or later (Apple Silicon and Intel) | [Folio-mac.dmg](https://github.com/Forward-Future/folio-releases/releases/latest/download/Folio-mac.dmg) | Folio tells you when a new version is out |
-| **Linux**: Ubuntu, Debian, and derivatives (64-bit) | [Folio-linux-amd64.deb](https://github.com/Forward-Future/folio-releases/releases/latest/download/Folio-linux-amd64.deb) | Automatic, with your system updates (apt) |
-| **Linux**: other distributions (64-bit) | [Folio-linux-x86_64.AppImage](https://github.com/Forward-Future/folio-releases/releases/latest/download/Folio-linux-x86_64.AppImage) | Automatic |
+| **Windows** 10/11 (64-bit) | [DocMark-Setup.exe](https://github.com/jrprehn/docmark/releases/latest/download/DocMark-Setup.exe) | Automatic |
+| **macOS** 12 or later (Apple Silicon and Intel) | [DocMark-mac.dmg](https://github.com/jrprehn/docmark/releases/latest/download/DocMark-mac.dmg) | DocMark tells you when a new version is out |
+| **Linux**: Ubuntu, Debian, and derivatives (64-bit) | [DocMark-linux-amd64.deb](https://github.com/jrprehn/docmark/releases/latest/download/DocMark-linux-amd64.deb) | Automatic, with your system updates (apt) |
+| **Linux**: other distributions (64-bit) | [DocMark-linux-x86_64.AppImage](https://github.com/jrprehn/docmark/releases/latest/download/DocMark-linux-x86_64.AppImage) | Automatic |
 
-[All releases](https://github.com/Forward-Future/folio-releases/releases) · [Changelog](CHANGELOG.md) · Prefer not to
-install on Windows? **Folio-Portable.exe** on the release page runs as-is (it doesn't auto-update).
+[All releases](https://github.com/jrprehn/docmark/releases) · [Changelog](CHANGELOG.md) · Prefer not to
+install on Windows? **DocMark-Portable.exe** on the release page runs as-is (it doesn't auto-update).
 
-Folio's builds aren't signed with paid developer certificates yet, so the first launch needs one extra step:
+DocMark's builds aren't signed with paid developer certificates yet, so the first launch needs one extra step:
 
 - **Windows:** if SmartScreen warns, choose **More info → Run anyway**.
-- **macOS:** open the DMG and drag Folio to Applications. The first time you open it, macOS says it can't verify the
+- **macOS:** open the DMG and drag DocMark to Applications. The first time you open it, macOS says it can't verify the
   developer: click **Done**, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
-- **Linux (.deb):** `sudo apt install ./Folio-linux-amd64.deb`, then open Folio from your applications menu. The
-  package adds Folio's signed apt repository, so new versions arrive with your regular system updates (or
+- **Linux (.deb):** `sudo apt install ./DocMark-linux-amd64.deb`, then open DocMark from your applications menu. The
+  package adds DocMark's signed apt repository, so new versions arrive with your regular system updates (or
   `sudo apt update && sudo apt upgrade`). Copies installed from a .deb before 1.9 need the new .deb installed once.
-- **Linux (AppImage):** make it executable (`chmod +x Folio-linux-x86_64.AppImage`) and run it. AppImages need FUSE 2:
+- **Linux (AppImage):** make it executable (`chmod +x DocMark-linux-x86_64.AppImage`) and run it. AppImages need FUSE 2:
   `sudo apt install libfuse2t64` on Ubuntu 24.04 or later, `libfuse2` on older releases.
 
-Or build Folio yourself from source (below).
+Or build DocMark yourself from source (below).
 
 ## Features
 

@@ -56,7 +56,7 @@ if apparmor_status --enabled > /dev/null 2>&1; then
   fi
 fi
 
-# Folio: receive updates through apt. Adds Folio's signed package source (hosted on its GitHub releases)
+# DocMark: receive updates through apt. Adds DocMark's signed package source (hosted on its GitHub releases)
 # and the key that signs it, unless the administrator already configured or removed them deliberately.
 FOLIO_KEYRING='/usr/share/keyrings/folio-archive-keyring.gpg'
 FOLIO_SOURCE='/etc/apt/sources.list.d/folio.list'

@@ -88,7 +88,7 @@ try {
   // An older profile has a sidebar preference but has never recorded its Folio version.
   await page.evaluate(() => localStorage.removeItem("folio:last-opened-version"));
   await page.reload();
-  await whatsNew.getByRole("heading", { name: "Folio " + installed, exact: true }).waitFor();
+  await whatsNew.getByRole("heading", { name: "DocMark " + installed, exact: true }).waitFor();
   assert.equal(await whatsNew.locator("section").count(), 1);
   assert.ok(await whatsNew.getByRole("listitem").count() > 0);
   await whatsNew.getByRole("button", { name: "Done" }).click();
@@ -96,9 +96,9 @@ try {
 
   await page.evaluate(() => localStorage.setItem("folio:last-opened-version", "1.13.1"));
   await page.reload();
-  await whatsNew.getByRole("heading", { name: "Folio 1.14.0", exact: true }).waitFor();
-  assert.equal(await whatsNew.locator("h3").first().textContent(), "Folio " + installed);
-  assert.equal(await whatsNew.getByRole("heading", { name: "Folio 1.13.1", exact: true }).count(), 0);
+  await whatsNew.getByRole("heading", { name: "DocMark 1.14.0", exact: true }).waitFor();
+  assert.equal(await whatsNew.locator("h3").first().textContent(), "DocMark " + installed);
+  assert.equal(await whatsNew.getByRole("heading", { name: "DocMark 1.13.1", exact: true }).count(), 0);
   await page.keyboard.press("Escape");
   assert.equal(await page.getByRole("dialog").count(), 0);
   await page.reload();
@@ -585,7 +585,7 @@ try {
   await summaries.first().waitFor();
   const firstPage = await summaries.allTextContents();
   assert.equal(firstPage.length, 5);
-  assert.equal(firstPage[0], "Folio " + installed);
+  assert.equal(firstPage[0], "DocMark " + installed);
   assert.equal(await whatsNew.locator("details[open]").count(), 1);
   await summaries.nth(1).click();
   assert.ok(await whatsNew.locator("details").nth(1).locator("li").first().isVisible());

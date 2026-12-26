@@ -33,7 +33,7 @@ export function QuickTasks({ tasks, onClose }: { tasks: QuickTask[]; onClose: ()
           </section>
         ))}
       </div>
-      <footer>{keys("Ctrl K")} opens the command palette.</footer>
+      <footer>{keys("Ctrl K")} opens the command palette. This panel lists the same jobs.</footer>
     </aside>
   );
 }

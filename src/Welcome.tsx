@@ -166,7 +166,7 @@ export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, loa
 
         {version && (
           <p className="version">
-            Folio {version}
+            DocMark {version}
             {update && <UpdateLine status={update} />}
           </p>
         )}

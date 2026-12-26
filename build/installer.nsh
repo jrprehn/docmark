@@ -1,7 +1,7 @@
 ; Included by electron-builder's Windows installer (build/installer.nsh is its default include).
 ;
-; Word documents (.doc, .docx) get Folio in "Open with", which converts them to PDF. They're registered here rather
-; than in package.json's fileAssociations, which would also make Folio the default app and take double-click away
+; Word documents (.doc, .docx) get DocMark in "Open with", which converts them to PDF. They're registered here rather
+; than in package.json's fileAssociations, which would also make DocMark the default app and take double-click away
 ; from Word.
 
 ; Restart uses --updated /S --force-run. Keep the old image from starting again while the
@@ -15,7 +15,7 @@
     Pop $2
     StrCpy $previousExeHandle $1
     ${If} $1 != -1
-    ${OrIf} $2 != 32 ; ERROR_SHARING_VIOLATION while Folio is exiting
+    ${OrIf} $2 != 32 ; ERROR_SHARING_VIOLATION while DocMark is exiting
       ${ExitDo}
     ${EndIf}
     Sleep 100
@@ -28,18 +28,18 @@
   ${AndIf} ${isUpdated}
   ${AndIf} ${isForceRun}
     ${IfNot} ${UAC_IsInnerInstance}
-      Banner::show /NOUNLOAD /set 1030 "Folio will reopen when the update finishes." "Updating Folio"
+      Banner::show /NOUNLOAD /set 1030 "DocMark will reopen when the update finishes." "Updating DocMark"
     ${EndIf}
     !insertmacro holdPreviousExecutable
   ${EndIf}
 !macroend
 
 !macro customInstall
-  WriteRegStr SHELL_CONTEXT "Software\Classes\Folio.WordDocument" "" "Word Document"
-  WriteRegStr SHELL_CONTEXT "Software\Classes\Folio.WordDocument\DefaultIcon" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
-  WriteRegStr SHELL_CONTEXT "Software\Classes\Folio.WordDocument\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
-  WriteRegNone SHELL_CONTEXT "Software\Classes\.docx\OpenWithProgids" "Folio.WordDocument"
-  WriteRegNone SHELL_CONTEXT "Software\Classes\.doc\OpenWithProgids" "Folio.WordDocument"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\DocMark.WordDocument" "" "Word Document"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\DocMark.WordDocument\DefaultIcon" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\DocMark.WordDocument\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
+  WriteRegNone SHELL_CONTEXT "Software\Classes\.docx\OpenWithProgids" "DocMark.WordDocument"
+  WriteRegNone SHELL_CONTEXT "Software\Classes\.doc\OpenWithProgids" "DocMark.WordDocument"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   ${If} ${Silent}
   ${AndIf} ${isUpdated}
@@ -56,8 +56,8 @@
 !macroend
 
 !macro customUnInstall
-  DeleteRegValue SHELL_CONTEXT "Software\Classes\.docx\OpenWithProgids" "Folio.WordDocument"
-  DeleteRegValue SHELL_CONTEXT "Software\Classes\.doc\OpenWithProgids" "Folio.WordDocument"
-  DeleteRegKey SHELL_CONTEXT "Software\Classes\Folio.WordDocument"
+  DeleteRegValue SHELL_CONTEXT "Software\Classes\.docx\OpenWithProgids" "DocMark.WordDocument"
+  DeleteRegValue SHELL_CONTEXT "Software\Classes\.doc\OpenWithProgids" "DocMark.WordDocument"
+  DeleteRegKey SHELL_CONTEXT "Software\Classes\DocMark.WordDocument"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
