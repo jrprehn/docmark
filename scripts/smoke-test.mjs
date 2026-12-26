@@ -60,7 +60,7 @@ async function checkStaysHidden() {
       onScreen: BrowserWindow.getAllWindows().filter((w) => w.isVisible() && onDisplay(w.getBounds())).length };
   });
   assert.deepEqual(seen, { dockIcon: false, inFront: false, onScreen: 0 }, "the hidden test run showed up on macOS");
-  // The Dock makes room for an ordinary app as it starts, before Folio can say otherwise, so the run has to have
+  // The Dock makes room for an ordinary app as it starts, before DocMark can say otherwise, so the run has to have
   // started from an app that macOS treats as an agent (see electron-path.mjs).
   const plist = path.join(await app.evaluate(() => process.execPath), "..", "..", "Info.plist");
   assert.equal(spawnSync("/usr/bin/plutil", ["-extract", "LSUIElement", "raw", plist], { encoding: "utf8" }).stdout.trim(), "true",
@@ -85,10 +85,10 @@ try {
   assert.equal(await whatsNew.count(), 0, "a fresh install opens straight to the library");
   assert.equal(await page.evaluate(() => localStorage.getItem("folio:last-opened-version")), installed);
 
-  // An older profile has a sidebar preference but has never recorded its Folio version.
+  // An older profile has a sidebar preference but has never recorded its DocMark version.
   await page.evaluate(() => localStorage.removeItem("folio:last-opened-version"));
   await page.reload();
-  await whatsNew.getByRole("heading", { name: "Folio " + installed, exact: true }).waitFor();
+  await whatsNew.getByRole("heading", { name: "DocMark " + installed, exact: true }).waitFor();
   assert.equal(await whatsNew.locator("section").count(), 1);
   assert.ok(await whatsNew.getByRole("listitem").count() > 0);
   await whatsNew.getByRole("button", { name: "Done" }).click();
@@ -96,9 +96,9 @@ try {
 
   await page.evaluate(() => localStorage.setItem("folio:last-opened-version", "1.13.1"));
   await page.reload();
-  await whatsNew.getByRole("heading", { name: "Folio 1.14.0", exact: true }).waitFor();
-  assert.equal(await whatsNew.locator("h3").first().textContent(), "Folio " + installed);
-  assert.equal(await whatsNew.getByRole("heading", { name: "Folio 1.13.1", exact: true }).count(), 0);
+  await whatsNew.getByRole("heading", { name: "DocMark 1.14.0", exact: true }).waitFor();
+  assert.equal(await whatsNew.locator("h3").first().textContent(), "DocMark " + installed);
+  assert.equal(await whatsNew.getByRole("heading", { name: "DocMark 1.13.1", exact: true }).count(), 0);
   await page.keyboard.press("Escape");
   assert.equal(await page.getByRole("dialog").count(), 0);
   await page.reload();
@@ -128,8 +128,8 @@ try {
   });
   const before = await layout();
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "About Folio" }).click();
-  await page.getByRole("dialog", { name: "About Folio" }).waitFor();
+  await page.getByRole("menuitem", { name: "About DocMark" }).click();
+  await page.getByRole("dialog", { name: "About DocMark" }).waitFor();
   await page.keyboard.press("r");
   await page.keyboard.press("2");
   await page.waitForTimeout(200);
@@ -153,7 +153,7 @@ try {
   await docs.getByRole("tab", { name: "Library", selected: true }).waitFor();
   assert.equal(await docs.getByRole("tab").count(), 2);
   await docs.getByRole("button", { name: "Close Library" }).click();
-  await page.locator(".doc-title", { hasText: "Folio sample.pdf" }).waitFor();
+  await page.locator(".doc-title", { hasText: "DocMark sample.pdf" }).waitFor();
   assert.equal(await page.locator(".document-tabs").count(), 0);
   console.log("ok  the tab strip appears for a second tab and disappears when one remains");
 
@@ -250,13 +250,13 @@ try {
   await page.locator(".textLayer span:not(.markedContent)").first().waitFor();
   await docs.getByRole("tab", { name: "Another.pdf", selected: true }).waitFor();
   assert.equal(await page.locator(".stampEditor").count(), 0);
-  await select("Folio sample.pdf");
+  await select("DocMark sample.pdf");
   assert.equal(await page.getByLabel("Page number", { exact: true }).inputValue(), "2");
   await page.getByTitle("Previous page").click();
   await page.locator(".stampEditor").waitFor();
   assert.deepEqual(await page.window.evaluate(() => window.tabPrompts), []);
   await select("Another.pdf");
-  const closeSigned = docs.getByRole("button", { name: "Close Folio sample.pdf, unsaved changes" });
+  const closeSigned = docs.getByRole("button", { name: "Close DocMark sample.pdf, unsaved changes" });
   await closeSigned.click();
   assert.equal(await docs.getByRole("tab").count(), 2);
   await closeSigned.click();
@@ -555,8 +555,8 @@ try {
   await page.getByRole("tab", { name: /Pages/ }).click();
 
   await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: "About Folio" }).click();
-  const about = page.getByRole("dialog", { name: "About Folio" });
+  await page.getByRole("menuitem", { name: "About DocMark" }).click();
+  const about = page.getByRole("dialog", { name: "About DocMark" });
   assert.doesNotMatch(await about.innerText(), /Ask AI accounts/);
   assert.equal(await about.getByRole("button", { name: "Settings" }).count(), 0);
   await page.keyboard.press("Escape");
@@ -585,7 +585,7 @@ try {
   await summaries.first().waitFor();
   const firstPage = await summaries.allTextContents();
   assert.equal(firstPage.length, 5);
-  assert.equal(firstPage[0], "Folio " + installed);
+  assert.equal(firstPage[0], "DocMark " + installed);
   assert.equal(await whatsNew.locator("details[open]").count(), 1);
   await summaries.nth(1).click();
   assert.ok(await whatsNew.locator("details").nth(1).locator("li").first().isVisible());
@@ -597,7 +597,7 @@ try {
   await newer.click();
   assert.deepEqual(await summaries.allTextContents(), firstPage);
   assert.equal(await whatsNew.getByRole("link", { name: "View releases on GitHub" }).getAttribute("href"),
-    "https://github.com/Forward-Future/folio-releases/releases");
+    "https://github.com/jrprehn/docmark/releases");
   await page.keyboard.press("Escape");
   await page.getByRole("dialog", { name: "Settings" }).waitFor();
   await page.keyboard.press("Escape");
@@ -729,8 +729,8 @@ try {
   await page.waitForTimeout(2000); // a scan is looked for after the page is shown
   assert.equal(await page.getByText("This looks like a scan").count(), 0);
   console.log("ok  saved copy carries the recognized text");
-  await docs.getByRole("tab", { name: "Folio sample.pdf", exact: true }).click();
-  await docs.getByRole("tab", { name: "Folio sample.pdf", selected: true }).waitFor();
+  await docs.getByRole("tab", { name: "DocMark sample.pdf", exact: true }).click();
+  await docs.getByRole("tab", { name: "DocMark sample.pdf", selected: true }).waitFor();
   await docs.getByRole("button", { name: "Close scanned-copy.pdf", exact: true }).click();
   await docs.getByRole("button", { name: "Close scanned-sample.pdf", exact: true }).click();
 
@@ -812,7 +812,7 @@ try {
   await page.getByRole("button", { name: "Cancel" }).click();
   console.log("ok  organized thumbnails keep each page's shape:", rows.map((r) => `page ${r.page} ${Math.round(r.width)}x${Math.round(r.height)}`).join(", "));
 
-  // A Word document opens converted to PDF (by Word, LibreOffice, or Folio itself, whichever the computer has),
+  // A Word document opens converted to PDF (by Word, LibreOffice, or DocMark itself, whichever the computer has),
   // and the PDF is saved next to it. Opening the document again reuses that PDF.
   const folder = mkdtempSync(path.join(tmpdir(), "folio-word-"));
   const docx = path.join(folder, "Quarterly report.docx");
@@ -858,7 +858,7 @@ try {
   await page.keyboard.press("Escape");
   console.log("ok  a pasted link waits in Open from URL");
 
-  // Questions Folio asks in the main process are answered here, and links are recorded instead of reaching the browser.
+  // Questions DocMark asks in the main process are answered here, and links are recorded instead of reaching the browser.
   await app.evaluate(({ dialog, shell }) => {
     const check = globalThis.folioCheck = { asked: [], opened: [], answer: 1 };
     dialog.showMessageBox = async (_window, options) => { check.asked.push(options.message); return { response: check.answer }; };
@@ -870,7 +870,7 @@ try {
     return app.evaluate(() => globalThis.folioCheck);
   };
 
-  // A link from a document opens in the browser only after the user has seen where it goes; Folio's own links just open.
+  // A link from a document opens in the browser only after the user has seen where it goes; DocMark's own links just open.
   await page.evaluate(() => window.open("https://example.com/invoice", "_blank"));
   assert.deepEqual(await settled(1), { asked: ["Open example.com in your browser?"], opened: [], answer: 1 });
   await answer(0);
@@ -1013,7 +1013,7 @@ try {
   await page.getByRole("tab", { name: /^Notes/ }).click();
   const documentNote = page.getByLabel("Notes about this document");
   await documentNote.fill("Note in the other tab");
-  const readerName = await page.evaluate(() => document.title.replace(/ — Folio$/, ""));
+  const readerName = await page.evaluate(() => document.title.replace(/ — DocMark$/, ""));
   await page.keyboard.press("ControlOrMeta+t");
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Settings/ }).click();

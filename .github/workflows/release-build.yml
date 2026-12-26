@@ -72,7 +72,7 @@ jobs:
               -c.win.azureSignOptions.publisherName="$AZURE_SIGNING_PUBLISHER")
           fi
           npx electron-builder --win nsis portable "${extra[@]}" --publish never
-      - name: Old Folio cannot reopen during a Windows update
+      - name: Old DocMark cannot reopen during a Windows update
         shell: pwsh
         run: |
           $nsis = node -e "require('app-builder-lib/out/toolsets/windows').getMakeNsisPath().then(x => console.log(JSON.stringify(x)))" | ConvertFrom-Json
@@ -85,9 +85,9 @@ jobs:
       - name: Packaged app starts (Windows)
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "release/win-unpacked/Folio.exe" -PassThru
+          $p = Start-Process -FilePath "release/win-unpacked/DocMark.exe" -PassThru
           Start-Sleep -Seconds 20
-          if ($p.HasExited) { throw "Folio exited with code $($p.ExitCode)" }
+          if ($p.HasExited) { throw "DocMark exited with code $($p.ExitCode)" }
           Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v7
         with:
@@ -95,9 +95,9 @@ jobs:
           overwrite: true
           if-no-files-found: error
           path: |
-            release/Folio-Setup.exe
-            release/Folio-Setup.exe.blockmap
-            release/Folio-Portable.exe
+            release/DocMark-Setup.exe
+            release/DocMark-Setup.exe.blockmap
+            release/DocMark-Portable.exe
             release/latest.yml
 
   macos:
@@ -129,8 +129,8 @@ jobs:
           npx electron-builder --mac "${extra[@]}" --publish never
       - name: Packaged app starts (macOS)
         run: |
-          codesign --verify --deep --verbose=2 release/mac-universal/Folio.app
-          release/mac-universal/Folio.app/Contents/MacOS/Folio > app.log 2>&1 &
+          codesign --verify --deep --verbose=2 release/mac-universal/DocMark.app
+          release/mac-universal/DocMark.app/Contents/MacOS/DocMark > app.log 2>&1 &
           pid=$!
           sleep 20
           if ! kill -0 "$pid"; then cat app.log; exit 1; fi
@@ -141,10 +141,10 @@ jobs:
           overwrite: true
           if-no-files-found: error
           path: |
-            release/Folio-mac.dmg
-            release/Folio-mac.dmg.blockmap
-            release/Folio-mac.zip
-            release/Folio-mac.zip.blockmap
+            release/DocMark-mac.dmg
+            release/DocMark-mac.dmg.blockmap
+            release/DocMark-mac.zip
+            release/DocMark-mac.zip.blockmap
             release/latest-mac.yml
 
   linux:
@@ -166,18 +166,18 @@ jobs:
         run: bash scripts/apt-repo.sh
       - name: Packaged app starts (Linux)
         run: |
-          xvfb-run -a release/linux-unpacked/folio --no-sandbox > app.log 2>&1 &
+          xvfb-run -a release/linux-unpacked/docmark --no-sandbox > app.log 2>&1 &
           sleep 20
-          if ! pgrep -f linux-unpacked/folio > /dev/null; then cat app.log; exit 1; fi
-          pkill -f linux-unpacked/folio
+          if ! pgrep -f linux-unpacked/docmark > /dev/null; then cat app.log; exit 1; fi
+          pkill -f linux-unpacked/docmark
       - uses: actions/upload-artifact@v7
         with:
           name: folio-linux
           overwrite: true
           if-no-files-found: error
           path: |
-            release/Folio-linux-x86_64.AppImage
-            release/Folio-linux-amd64.deb
+            release/DocMark-linux-x86_64.AppImage
+            release/DocMark-linux-amd64.deb
             release/latest-linux.yml
             release/Packages
             release/Packages.gz

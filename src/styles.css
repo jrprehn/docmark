@@ -23,6 +23,8 @@
   --page-shadow: 0 0 0 1px rgba(20, 18, 14, 0.05), 0 2px 4px rgba(20, 18, 14, 0.04), 0 10px 30px -8px rgba(20, 18, 14, 0.16);
 
   --topbar-h: 52px;
+  --menubar-h: 28px;
+  --chrome-h: calc(var(--topbar-h) + var(--menubar-h));
   --sidebar-w: 264px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
@@ -165,7 +167,7 @@ kbd {
 .close-document-tab:has(.dirty-dot) svg, .close-document-tab:is(:hover,:focus-visible) .dirty-dot { display: none; }
 .close-document-tab:is(:hover,:focus-visible) svg { display: block; }
 .new-document-tab { align-self: center; margin-bottom: 2px; }
-.app:has(.document-tabs) .welcome, .app:has(.document-tabs) .loading-bar { top: calc(var(--topbar-h) + 41px); }
+.app:has(.document-tabs) .welcome, .app:has(.document-tabs) .loading-bar { top: calc(var(--chrome-h) + 41px); }
 
 .app {
   height: 100%;
@@ -480,6 +482,8 @@ kbd {
 .thumb.drop-target { background: var(--active); box-shadow: inset 0 0 0 2px var(--accent); }
 .organize-head { padding: 12px 12px 8px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .organize-head p { color: var(--text-2); line-height: 1.45; margin: 5px 0 8px; }
+.organize-insert { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.organize-insert select { max-width: 100%; font: inherit; color: inherit; background: var(--bg); }
 .organize-tools { display: flex; align-items: center; gap: 2px; margin: 0 -6px 6px; }
 .organize-tools-gap { flex: 1; }
 .menu.page-export-menu button:disabled:hover { background: none; }
@@ -956,6 +960,7 @@ kbd {
 }
 
 /* ── Focus mode ─────────────────────────────────────────────────────── */
+.app[data-focus] { --menubar-h: 0px; }
 .app[data-focus] .topbar {
   margin-top: calc(-1 * var(--topbar-h));
   opacity: 0;
@@ -1004,7 +1009,7 @@ kbd {
 /* ── Welcome ────────────────────────────────────────────────────────── */
 .welcome {
   position: fixed;
-  inset: var(--topbar-h) 0 0;
+  inset: var(--chrome-h) 0 0;
   overflow-y: auto;
   background:
     radial-gradient(900px 500px at 50% -10%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
@@ -1270,7 +1275,7 @@ kbd {
 
 .loading-bar {
   position: fixed;
-  top: var(--topbar-h);
+  top: var(--chrome-h);
   left: 0;
   height: 2px;
   width: 40%;
@@ -1692,3 +1697,39 @@ kbd {
 .image-corner.nw, .image-corner.se { cursor: nwse-resize; }
 .image-corner.ne, .image-corner.sw { cursor: nesw-resize; }
 .folio-place-actions { position: absolute; z-index: 11; left: 50%; bottom: 76px; transform: translateX(-50%); display: flex; gap: 6px; padding: 5px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); box-shadow: var(--shadow-sm); }
+
+.menubar { display: flex; gap: 2px; padding: 0 10px; height: var(--menubar-h); align-items: center; background: var(--bg); border-bottom: 1px solid var(--line); flex: none; z-index: 19; }
+.desktop .menubar, .desktop .menubar button { -webkit-app-region: no-drag; }
+.menubar-item { position: relative; }
+.menubar-item > button { padding: 3px 8px; border-radius: 6px; font-size: 13px; }
+.menubar-item > button.on, .menubar-item > button:hover { background: var(--hover); }
+.menubar-menu { position: absolute; top: 100%; left: 0; min-width: 240px; padding: 6px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--shadow-md); z-index: 30; }
+.menubar-menu button { width: 100%; display: flex; justify-content: space-between; gap: 16px; padding: 6px 8px; border-radius: 7px; text-align: left; }
+.menubar-menu button:hover:not(:disabled) { background: var(--hover); }
+.menubar-menu button:disabled { opacity: 0.45; }
+.menu-divider { height: 1px; margin: 4px 6px; background: var(--line); }
+.quick-panel, .inspector-panel { width: min(320px, 36vw); flex: none; display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--line-strong); font-size: 13px; }
+.quick-panel header, .inspector-panel header { display: flex; justify-content: space-between; gap: 8px; padding: 16px 16px 10px; border-bottom: 1px solid var(--line); }
+.quick-panel h2, .inspector-panel h2 { margin: 0; font-size: 18px; }
+.quick-panel header p, .inspector-panel p, .quick-panel footer { margin: 4px 0 0; color: var(--text-2); }
+.quick-body { overflow: auto; padding: 12px 16px 20px; display: grid; gap: 16px; }
+.quick-panel h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); }
+.quick-card { width: 100%; display: grid; gap: 2px; text-align: left; padding: 10px 12px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.quick-card:hover { background: var(--hover); }
+.quick-card span { color: var(--text-2); }
+.quick-panel footer { padding: 10px 16px 14px; border-top: 1px solid var(--line); }
+.inspector-panel dl { margin: 0; padding: 12px 16px; display: grid; gap: 10px; }
+.inspector-panel dt { color: var(--text-3); font-size: 11px; text-transform: uppercase; }
+.inspector-panel dd { margin: 2px 0 0; }
+.inspector-panel p { padding: 0 16px 16px; }
+.command-palette { width: min(520px, 92vw); background: var(--surface); border-radius: 14px; box-shadow: var(--shadow-lg); overflow: hidden; }
+.command-palette input { width: 100%; border: 0; border-bottom: 1px solid var(--line); padding: 14px 16px; background: transparent; color: inherit; outline: none; }
+.command-palette ul { list-style: none; margin: 0; padding: 6px; max-height: 360px; overflow: auto; }
+.command-palette button { width: 100%; display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 8px; text-align: left; }
+.command-palette button.on, .command-palette button:hover { background: var(--hover); }
+.command-palette small { display: block; color: var(--text-3); font-size: 11px; }
+.command-palette .empty { padding: 16px; color: var(--text-2); }
+.tool-form { display: grid; gap: 12px; }
+.tool-form label { display: grid; gap: 6px; }
+.tool-form input[type="password"], .tool-form input[type="text"], .tool-form input:not([type]), .tool-form select { padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: inherit; }
+

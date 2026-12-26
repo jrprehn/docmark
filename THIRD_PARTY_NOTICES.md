@@ -1,6 +1,6 @@
 # Third-party notices
 
-Folio is licensed under the [MIT License](LICENSE). It includes the following third-party software, each under its
+DocMark is a fork of Folio and is licensed under the [MIT License](LICENSE), including Folio's copyright notice. It includes the following third-party software, each under its
 own license. Full license texts ship with the components: pdf.js asset licenses are in `pdfjs/` alongside the files
 they cover, and Electron's and Chromium's licenses are in the app's installation folder (`LICENSE.electron.txt`,
 `LICENSES.chromium.html`). Bundled JavaScript and font licenses are in `licenses/THIRD_PARTY_LICENSES.md`.
@@ -28,6 +28,7 @@ they cover, and Electron's and Chromium's licenses are in the app's installation
 | Chromium (bundled with Electron) | BSD-3-Clause and others | The Chromium Authors |
 | [electron-updater](https://github.com/electron-userland/electron-builder) and its dependencies | MIT, ISC, BlueOak-1.0.0, Python-2.0 | electron-builder contributors and others |
 | [mammoth](https://github.com/mwilliamson/mammoth.js) (Word document conversion) and its dependencies | BSD-2-Clause, MIT, ISC, Zlib, Python-2.0; JSZip under MIT (of MIT OR GPL-3.0-or-later) | Michael Williamson and others |
+| [qpdf](https://github.com/qpdf/qpdf) via [`@neslinesli93/qpdf-wasm`](https://github.com/neslinesli93/qpdf-wasm) (password protect, unlock, compact rewrite) | Apache-2.0 (qpdf), ISC (WASM wrapper) | Jay Berkenbilt, Manfred Holger, Tommaso Pifferi |
 
 The sample document (`public/sample.pdf`) was written for Folio and is covered by Folio's MIT License.
 

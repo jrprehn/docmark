@@ -18,4 +18,5 @@ for (const [pkg, license] of [
   ["@embedpdf/pdfium", "LICENSE"], ["@embedpdf/pdfium", "LICENSE.pdfium"], ["pdf-lib", "LICENSE.md"],
   ["dejavu-fonts-ttf", "LICENSE"], ["bidi-js", "LICENSE.txt"],
   ["@pdf-lib/standard-fonts", "LICENSE.md"], ["@pdf-lib/upng", "LICENSE"], ["pako", "LICENSE"], ["tslib", "LICENSE.txt"],
+  ["@neslinesli93/qpdf-wasm", "LICENSE"],
 ]) cpSync(resolve(root, "node_modules", pkg, license), resolve(dest, "editor-licenses", pkg, license));

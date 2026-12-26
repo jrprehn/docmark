@@ -12,7 +12,7 @@ import { AnnotationEditorParamsType, AnnotationEditorType } from "pdfjs-dist";
 import { loadPdf, copyPdfPages, thumbnailDataUrl, type PDFDocumentProxy } from "./pdf";
 import { contentKey, getRecent, MAX_RECENT_FILE_BYTES, onStoredDataCleared, removeRecent, saveRecent, updateLastPage } from "./recent";
 import { readPdfBlob, readPdfResponse } from "./pdfInput";
-import { draftChanged, type DraftPage, type PageDraft } from "./organize";
+import { draftChanged, startDraft, type DraftPage, type PageDraft } from "./organize";
 import { FIT_SCALES, readView, writeView, type ReadingView } from "./session";
 import { readSetting, writeSetting } from "./preferences";
 import { DocumentTabBar } from "./DocumentTabBar";
@@ -55,6 +55,21 @@ import { finishTextOnClickAway } from "./textEditing";
 import { drawShapes, type Shape } from "./shapes";
 import { enableWheelPaging } from "./wheelPaging";
 import { LinkHistory, type HistoryState } from "./linkHistory";
+import { APP_NAME } from "./brand";
+import { createMenuBridge } from "./menuBridge";
+import { MenuBar, type MenuGroup } from "./MenuBar";
+import { CommandPalette, type PaletteCommand } from "./CommandPalette";
+import { QuickTasks, type QuickTask } from "./QuickTasks";
+import { Inspector } from "./Inspector";
+import { CompressDialog, PasswordToolDialog, RangeDialog, StampDialog } from "./ToolDialogs";
+import { asArrayBuffer, copyName as toolCopyName, formatSize } from "./tools/bytes";
+import { compressPdf, type CompressPreset } from "./tools/compress";
+import { imagesToPdf, pdfToImages } from "./tools/convert";
+import { exportOutline, exportPlainText } from "./tools/exportDoc";
+import { flattenPdf } from "./tools/flatten";
+import { deletePagesSaved, insertBlankPage, mergePdfs, rotatePagesSaved, splitByRange } from "./tools/pages";
+import { changePdfPassword, protectPdf, unlockPdf } from "./tools/passwords";
+import { applyStamp, type StampKind } from "./tools/stamps";
 
 type Tool = "select" | "highlight" | "ink" | "freetext";
 
@@ -113,16 +128,18 @@ interface OpenDoc {
 }
 
 /** The open document's pages that reach a copy of `pages`, zero-based like pdf.js's pageIndex. */
-const keptIndexes = (pages: DraftPage[]) => new Set(pages.map(p => p.page - 1));
+const keptIndexes = (pages: DraftPage[]) => new Set(pages.filter(p => !p.source).map(p => p.page - 1));
 
 function changesForCopy(doc: OpenDoc, annotated: boolean, pages?: DraftPage[]) {
   const changes = [...(doc.edits?.changes ?? [])];
   if (annotated && !changes.some(change => change.kind === "annotations")) changes.push({ kind: "annotations" });
   if (pages) {
-    const order = pages.map(p => p.page);
+    const order = pages.filter(p => !p.source).map(p => p.page);
+    const inserted = pages.filter(p => p.source).length;
+    const rotated = pages.filter(p => !p.source && p.rotation).map(p => p.page);
     const kept = new Set(order);
     const deleted = Array.from({ length: doc.pdf.numPages }, (_, i) => i + 1).filter(n => !kept.has(n));
-    changes.push({ kind: "pages", order, ...deleted.length && { deleted } });
+    changes.push({ kind: "pages", order, ...(inserted && { inserted }), ...(rotated.length && { rotated }), ...deleted.length && { deleted } });
   }
   return changes;
 }
@@ -236,6 +253,35 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   const nextSelection = useRef<NextSelection | null>(null);
   const [editorDirty, setEditorDirty] = useState(false);
   const [pageDraft, setPageDraft] = useState<PageDraft | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [toolDialog, setToolDialog] = useState<null | "compress" | "protect" | "unlock" | "change" | "extract" | "split" | "stamp">(null);
+  const toolBusy = useRef(false);
+  const menuBridge = useRef(createMenuBridge());
+  const insertedPdfs = useRef(new Set<PDFDocumentProxy>());
+  useEffect(() => {
+    const owned = insertedPdfs.current;
+    if (!owned.size) return;
+    const retained = new Set<PDFDocumentProxy>();
+    if (pageDraft) {
+      for (const pages of [pageDraft.pages, ...pageDraft.undo, ...pageDraft.redo]) {
+        for (const page of pages) if (page.source) retained.add(page.source.pdf);
+      }
+    }
+    for (const pdf of owned) {
+      if (retained.has(pdf)) continue;
+      owned.delete(pdf);
+      void pdf.loadingTask.destroy().catch(() => {});
+    }
+  }, [pageDraft]);
+  useEffect(() => {
+    const owned = insertedPdfs.current;
+    return () => {
+      for (const pdf of owned) void pdf.loadingTask.destroy().catch(() => {});
+      owned.clear();
+    };
+  }, []);
   const organized = pageDraft && doc && draftChanged(pageDraft, doc.pdf.numPages) ? pageDraft.pages : undefined;
   const keptOrganized = useMemo(() => organized && keptIndexes(organized), [organized]);
   const unsaved = !!doc?.sourceId || dirty || editorDirty || (!!organized && !pageDraft?.copy);
@@ -491,7 +537,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         const reading = previous ? markupRef.current!.state : undefined;
         if (reading?.bookmarkedPages && exportedPages) {
           const bookmarks = new Set(reading.bookmarkedPages);
-          reading.bookmarkedPages = exportedPages.flatMap((p, i) => bookmarks.has(p.page) ? [i + 1] : []);
+          reading.bookmarkedPages = exportedPages.flatMap((p, i) => !p.source && bookmarks.has(p.page) ? [i + 1] : []);
         }
         persistRef.current = !password && !revision;
         const markupReady = markupRef.current!.load(id, persistRef.current, reading);
@@ -529,7 +575,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         setPending(null);
         setSearchOpen(false);
         setFind({ current: 0, total: 0, state: null });
-        document.title = `${name} — Folio`;
+        document.title = `${name} — DocMark`;
 
         setLoading(false);
         // Password-protected documents stay out of Recent: it would keep their bytes and a page-1
@@ -654,7 +700,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     try {
       const res = await fetch(`${import.meta.env.BASE_URL}sample.pdf`, { signal });
       const data = await readPdfResponse(res, signal);
-      if (!signal.aborted) await openBytes("Folio sample.pdf", data, undefined, signal);
+      if (!signal.aborted) await openBytes("DocMark sample.pdf", data, undefined, signal);
     } catch {
       if (!signal.aborted) { setLoading(false); tabs.failed(tabKey); setError("Couldn't open the sample document."); }
     }
@@ -962,7 +1008,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       // An empty list requests the full PDF. For page copies, ignore marks on omitted pages, but keep form values.
       const kept = pages?.length ? keptIndexes(pages) : null;
       const annotated = [...storage].some(([, value]) => !kept || typeof value?.pageIndex !== "number" || kept.has(value.pageIndex));
-      if (pages?.length) return { bytes: await copyPdfPages(doc.pdf, pages.map(p => p.page), signal, doc.password), annotated };
+      if (pages?.length) return { bytes: await copyPdfPages(doc.pdf, pages, signal, doc.password), annotated };
       return { bytes: annotated ? await doc.pdf.saveDocument() : await doc.pdf.getData(), annotated };
     } finally {
       for (const key of keys) storage.remove(key);
@@ -972,7 +1018,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
 
   const copyName = organized && doc ? doc.name.replace(/\.pdf$/i, "") + " (organized).pdf" : doc?.name ?? "document.pdf";
   // Where the reader's page ended up in the organized copy; the first page if it was deleted.
-  const organizedPage = (n: number) => organized ? Math.max(1, organized.findIndex(p => p.page === n) + 1) : n;
+  const organizedPage = (n: number) => organized ? Math.max(1, organized.findIndex(p => !p.source && p.page === n) + 1) : n;
   const saveBytes = (bytes: Uint8Array) => {
     saveBlob(pdfBlob(bytes), copyName.toLowerCase().endsWith(".pdf") ? copyName : `${copyName}.pdf`);
   };
@@ -1019,7 +1065,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     try {
       const copy = await currentBytes(doc, organized);
       if (!copy || docRef.current !== doc) return;
-      const withText = await copyWithText(ocr, copy.bytes, organized?.map(p => p.page));
+      const withText = await copyWithText(ocr, copy.bytes, organized?.map(p => p.source ? 0 : p.page));
       if (docRef.current !== doc) return;
       const name = doc.sourceId ? copyName.replace(/\.pdf$/i, "") + " (edited).pdf" : copyName;
       const blob = pdfBlob(withText.bytes);
@@ -1190,6 +1236,251 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     setNight(next);
   };
 
+  const workingBytes = async () => {
+    const source = docRef.current;
+    if (!source) throw new Error("Open a PDF first.");
+    const copy = await currentBytes(source);
+    if (!copy) throw new Error("Another export is in progress. Try again in a moment.");
+    if (source.password) return unlockPdf(copy.bytes, source.password);
+    return copy.bytes;
+  };
+
+  const openResult = (name: string, bytes: Uint8Array, password?: string) => {
+    tabs.open([{ kind: "bytes", name, data: bytes, password }]);
+  };
+
+  const runTool = async (label: string, work: (bytes: Uint8Array) => Promise<Uint8Array>, suffix: string) => {
+    const source = docRef.current;
+    if (!source || toolBusy.current) return;
+    toolBusy.current = true;
+    try {
+      const bytes = await work(await workingBytes());
+      if (docRef.current !== source) return;
+      openResult(toolCopyName(source.name, suffix), bytes);
+      flash(`${label}: ${formatSize(bytes.byteLength)}`);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : `Couldn't ${label.toLowerCase()}.`);
+    } finally {
+      toolBusy.current = false;
+    }
+  };
+
+  const pickMany = (accept: string) => new Promise<File[]>(resolve => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.accept = accept;
+    input.onchange = () => resolve(Array.from(input.files ?? []));
+    input.click();
+  });
+
+  const runCompress = (preset: CompressPreset) => runTool("Compressed", bytes => compressPdf(bytes, preset), "compressed");
+  const runPassword = async (mode: "protect" | "unlock" | "change", current: string, next: string) => {
+    const source = docRef.current;
+    if (!source) return;
+    try {
+      const copy = await currentBytes(source);
+      if (!copy) return;
+      if (mode === "protect") openResult(toolCopyName(source.name, "protected"), await protectPdf(source.password ? await unlockPdf(copy.bytes, source.password) : copy.bytes, current), current);
+      else if (mode === "unlock") openResult(toolCopyName(source.name, "unlocked"), await unlockPdf(copy.bytes, current || source.password || ""));
+      else openResult(toolCopyName(source.name, "protected"), await changePdfPassword(copy.bytes, current || source.password || "", next), next);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Couldn't update the password.");
+    }
+  };
+  const runRange = (mode: "extract" | "split", range: string) =>
+    runTool(mode === "extract" ? "Extracted pages" : "Split PDF", bytes => splitByRange(bytes, range), mode === "extract" ? "extract" : "split");
+  const runStamp = (kind: StampKind, text: string) =>
+    runTool("Stamp added", bytes => applyStamp(bytes, { kind, text, page }), "stamped");
+
+  const combineFiles = async () => {
+    const files = await pickMany("application/pdf,.pdf");
+    if (!files.length) return;
+    try {
+      const parts = docRef.current ? [await workingBytes()] : [];
+      for (const file of files) parts.push(new Uint8Array(await file.arrayBuffer()));
+      openResult(toolCopyName(docRef.current?.name ?? "Combined.pdf", "combined"), await mergePdfs(parts));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Couldn't combine those PDFs.");
+    }
+  };
+
+  const imagesIntoPdf = async () => {
+    const files = await pickMany("image/png,image/jpeg,.png,.jpg,.jpeg");
+    if (!files.length) return;
+    try {
+      const images = await Promise.all(files.map(async file => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), type: file.type })));
+      openResult("Images.pdf", await imagesToPdf(images, { page: "letter" }));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Couldn't convert those images.");
+    }
+  };
+
+  const exportImages = async () => {
+    const source = docRef.current;
+    if (!source) return;
+    try {
+      saveBlob(new Blob([asArrayBuffer(await pdfToImages(source.pdf, { format: "jpeg", dpi: 144 }))], { type: "application/zip" }), source.name.replace(/\.pdf$/i, "") + " (images).zip");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Couldn't export images.");
+    }
+  };
+
+  const exportTextFile = async () => {
+    const source = docRef.current;
+    if (!source) return;
+    saveBlob(new Blob([await exportPlainText(source.pdf)], { type: "text/plain" }), source.name.replace(/\.pdf$/i, "") + ".txt");
+  };
+  const exportOutlineFile = async () => {
+    const source = docRef.current;
+    if (!source) return;
+    saveBlob(new Blob([await exportOutline(source.pdf, "markdown")], { type: "text/markdown" }), source.name.replace(/\.pdf$/i, "") + " (outline).md");
+  };
+
+  const makeSearchable = async () => {
+    pageOcrRef.current?.retry();
+    flash("Recognizing text. Save a copy when recognition finishes to keep the searchable layer.");
+  };
+
+  const menuGroups: MenuGroup[] = [
+    { label: "File", items: [
+      { label: "Open…", shortcut: "Ctrl O", onSelect: pickFile },
+      { label: "Open from URL…", shortcut: "Ctrl Shift O", onSelect: openUrlDialog },
+      { label: "Open Recent", onSelect: () => tabs.library() },
+      "divider",
+      { label: "Save a Copy…", shortcut: "Ctrl S", disabled: !doc, onSelect: download },
+      { label: "Save As…", shortcut: "Ctrl Shift S", disabled: !doc, onSelect: download },
+      "divider",
+      { label: "Combine PDFs…", onSelect: () => void combineFiles() },
+      { label: "Images to PDF…", onSelect: () => void imagesIntoPdf() },
+      "divider",
+      { label: "Protect with Password…", disabled: !doc, onSelect: () => setToolDialog("protect") },
+      { label: "Remove Password…", disabled: !doc, onSelect: () => setToolDialog("unlock") },
+      "divider",
+      { label: "Print…", shortcut: "Ctrl P", disabled: !doc, onSelect: print },
+      { label: "Document Info", disabled: !doc, onSelect: () => setDialog("info") },
+      { label: "Close", shortcut: "Ctrl W", disabled: !doc, onSelect: () => void tabs.close(tabKey) },
+    ] },
+    { label: "Edit", items: [
+      { label: "Find…", shortcut: "Ctrl F", disabled: !doc, onSelect: () => setSearchOpen(true) },
+      { label: "Settings…", shortcut: "Ctrl ,", onSelect: () => setDialog("settings") },
+    ] },
+    { label: "View", items: [
+      { label: "Zoom In", shortcut: "Ctrl =", disabled: !doc, onSelect: () => zoom(1) },
+      { label: "Zoom Out", shortcut: "Ctrl -", disabled: !doc, onSelect: () => zoom(-1) },
+      { label: "Toggle Sidebar", shortcut: "Ctrl \\", disabled: !doc, onSelect: () => setSidebar(s => !s) },
+      { label: "Quick Tasks", disabled: !doc, onSelect: () => setQuickOpen(true) },
+      { label: "Inspector", disabled: !doc, onSelect: () => setInspectorOpen(true) },
+      { label: "Command Palette", shortcut: "Ctrl K", onSelect: () => setPaletteOpen(true) },
+    ] },
+    { label: "Insert", items: [
+      { label: "Text", disabled: !doc, onSelect: () => chooseTool("freetext") },
+      { label: "Image…", disabled: !doc, onSelect: () => { void chooseTool("select", true); imageFile.current?.click(); } },
+      { label: "Stamp…", disabled: !doc, onSelect: () => setToolDialog("stamp") },
+      { label: "Signature", disabled: !doc, onSelect: startSigning },
+    ] },
+    { label: "Pages", items: [
+      { label: "Organize Pages", disabled: !doc, onSelect: () => doc && setPageDraft(startDraft(doc.pdf.numPages)) },
+      { label: "Rotate Current Page Right", disabled: !doc, onSelect: () => void runTool("Rotated", bytes => rotatePagesSaved(bytes, [page], 1), "rotated") },
+      { label: "Insert Blank Page", disabled: !doc, onSelect: () => void runTool("Blank page inserted", bytes => insertBlankPage(bytes, page), "pages") },
+      { label: "Extract Pages…", disabled: !doc, onSelect: () => setToolDialog("extract") },
+      { label: "Split by Range…", disabled: !doc, onSelect: () => setToolDialog("split") },
+      { label: "Delete Current Page", disabled: !doc || numPages < 2, onSelect: () => void runTool("Page deleted", bytes => deletePagesSaved(bytes, [page]), "pages") },
+    ] },
+    { label: "Tools", items: [
+      { label: "Quick Tasks", disabled: !doc, onSelect: () => setQuickOpen(true) },
+      { label: "Compress…", disabled: !doc, onSelect: () => setToolDialog("compress") },
+      { label: "Make Searchable", disabled: !doc, onSelect: () => void makeSearchable() },
+      { label: "PDF to Images…", disabled: !doc, onSelect: () => void exportImages() },
+      { label: "Export Text…", disabled: !doc, onSelect: () => void exportTextFile() },
+      { label: "Export Outline…", disabled: !doc, onSelect: () => void exportOutlineFile() },
+      { label: "Flatten Form and Annotations", disabled: !doc, onSelect: () => void runTool("Flattened", bytes => flattenPdf(bytes), "flat") },
+      { label: "Change Password…", disabled: !doc, onSelect: () => setToolDialog("change") },
+    ] },
+    { label: "Window", items: [
+      { label: "New Tab", shortcut: "Ctrl T", onSelect: () => tabs.library() },
+      { label: "Close Tab", shortcut: "Ctrl W", onSelect: () => void tabs.close(tabKey) },
+    ] },
+    { label: "Help", items: [
+      { label: "Keyboard Shortcuts", shortcut: "?", onSelect: () => setDialog("shortcuts") },
+      { label: "About DocMark", onSelect: () => setDialog("about") },
+    ] },
+  ];
+
+  const quickTasks: QuickTask[] = [
+    { id: "fill", group: "Fill & sign", label: "Fill this form", hint: "Click a field and type. Save a copy to keep the answers.", run: () => flash("Click a form field to fill it, then Save a copy.") },
+    { id: "text", group: "Fill & sign", label: "Add text", run: () => chooseTool("freetext") },
+    { id: "date", group: "Fill & sign", label: "Add date", run: () => void runStamp("date", new Date().toLocaleDateString()) },
+    { id: "check", group: "Fill & sign", label: "Add ✓ / ✗", run: () => setToolDialog("stamp") },
+    { id: "sign", group: "Fill & sign", label: "Sign", run: startSigning },
+    { id: "flatten", group: "Fill & sign", label: "Flatten", hint: "Lock in answers and annotations.", run: () => void runTool("Flattened", bytes => flattenPdf(bytes), "flat") },
+    { id: "combine", group: "Pages", label: "Combine with other files", run: () => void combineFiles() },
+    { id: "rotate", group: "Pages", label: "Rotate current page", run: () => void runTool("Rotated", bytes => rotatePagesSaved(bytes, [page], 1), "rotated") },
+    { id: "delete", group: "Pages", label: "Delete current page", run: () => void runTool("Page deleted", bytes => deletePagesSaved(bytes, [page]), "pages") },
+    { id: "reorder", group: "Pages", label: "Reorder", run: () => doc && setPageDraft(startDraft(doc.pdf.numPages)) },
+    { id: "extract", group: "Pages", label: "Split / extract", run: () => setToolDialog("extract") },
+    { id: "blank", group: "Pages", label: "Insert blank page", run: () => void runTool("Blank page inserted", bytes => insertBlankPage(bytes, page), "pages") },
+    { id: "compress", group: "Make it smaller / share", label: "Compress", hint: doc ? `Current size ${formatSize(doc.size)}` : undefined, run: () => setToolDialog("compress") },
+    { id: "protect", group: "Make it smaller / share", label: "Password protect", run: () => setToolDialog("protect") },
+    { id: "unlock", group: "Make it smaller / share", label: "Remove password", run: () => setToolDialog("unlock") },
+    { id: "images-in", group: "Convert", label: "Images → PDF", run: () => void imagesIntoPdf() },
+    { id: "images-out", group: "Convert", label: "PDF → images", run: () => void exportImages() },
+    { id: "ocr", group: "Convert", label: "Make searchable (OCR)", run: () => void makeSearchable() },
+  ];
+
+  const paletteCommands: PaletteCommand[] = [
+    { id: "open", label: "Open…", group: "File", shortcut: "Ctrl O", run: pickFile },
+    { id: "save", label: "Save a copy", group: "File", shortcut: "Ctrl S", run: download },
+    ...quickTasks.map(task => ({ id: task.id, label: task.label, group: task.group, run: task.run })),
+    { id: "palette-compress", label: "Compress", group: "Tools", run: () => setToolDialog("compress") },
+  ];
+
+  menuBridge.current.setHandlers({
+    open: pickFile,
+    "open-url": openUrlDialog,
+    "open-recent": () => tabs.library(),
+    "save-copy": download,
+    combine: () => void combineFiles(),
+    "images-to-pdf": () => void imagesIntoPdf(),
+    protect: () => setToolDialog("protect"),
+    unlock: () => setToolDialog("unlock"),
+    print,
+    info: () => setDialog("info"),
+    close: () => void tabs.close(tabKey),
+    settings: () => setDialog("settings"),
+    find: () => setSearchOpen(true),
+    "zoom-in": () => zoom(1),
+    "zoom-out": () => zoom(-1),
+    "zoom-reset": () => setScaleValue("auto"),
+    sidebar: () => setSidebar(s => !s),
+    "quick-tasks": () => setQuickOpen(true),
+    inspector: () => setInspectorOpen(true),
+    palette: () => setPaletteOpen(true),
+    "tool-text": () => chooseTool("freetext"),
+    "insert-image": () => { void chooseTool("select", true); imageFile.current?.click(); },
+    stamp: () => setToolDialog("stamp"),
+    sign: startSigning,
+    organize: () => docRef.current && setPageDraft(startDraft(docRef.current.pdf.numPages)),
+    "rotate-page": () => void runTool("Rotated", bytes => rotatePagesSaved(bytes, [pageRef.current], 1), "rotated"),
+    "insert-blank": () => void runTool("Blank page inserted", bytes => insertBlankPage(bytes, pageRef.current), "pages"),
+    extract: () => setToolDialog("extract"),
+    split: () => setToolDialog("split"),
+    "delete-page": () => void runTool("Page deleted", bytes => deletePagesSaved(bytes, [pageRef.current]), "pages"),
+    compress: () => setToolDialog("compress"),
+    ocr: () => void makeSearchable(),
+    "pdf-to-images": () => void exportImages(),
+    "export-text": () => void exportTextFile(),
+    "export-outline": () => void exportOutlineFile(),
+    flatten: () => void runTool("Flattened", bytes => flattenPdf(bytes), "flat"),
+    shortcuts: () => setDialog("shortcuts"),
+    about: () => setDialog("about"),
+  });
+
+  useEffect(() => window.folioDesktop?.onMenuCommand?.(command => {
+    if (tabs.active !== tabKey) return;
+    menuBridge.current.dispatch(command);
+  }), [tabKey, tabs]);
+
   // ── Keyboard shortcuts ──────────────────────────────────────────────
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1234,6 +1525,11 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         e.preventDefault();
         if (e.shiftKey) openUrlDialog();
         else pickFile();
+        return;
+      }
+      if (mod && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen(true);
         return;
       }
       if (!docRef.current) return;
@@ -1329,7 +1625,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       if (!hasFiles(e)) return;
       e.preventDefault();
       depth++;
-      setDragging(true);
+      setDragging(!(e.dataTransfer?.types.includes("Files") && (e.target as Element)?.closest?.(".sidebar-organizer")));
     };
     const leave = (e: DragEvent) => {
       if (!hasFiles(e)) return;
@@ -1344,6 +1640,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       e.preventDefault();
       depth = 0;
       setDragging(false);
+      if (e.dataTransfer?.files.length && (e.target as Element)?.closest?.(".sidebar-organizer")) return;
       const files = e.dataTransfer?.files;
       const url = !files?.length && e.dataTransfer ? droppedUrl(e.dataTransfer) : null;
       if (files?.length) openFiles(files);
@@ -1406,9 +1703,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     >
       <header className="topbar" ref={headerRef}>
         <div className="topbar-left">
-          <button className="brand" onClick={doc ? () => tabs.library() : undefined} title={doc ? "Back to library" : "Folio"}>
+          <button className="brand" onClick={doc ? () => tabs.library() : undefined} title={doc ? "Back to library" : APP_NAME}>
             <span className="brand-mark" />
-            <span className="brand-name">Folio</span>
+            <span className="brand-name">{APP_NAME}</span>
           </button>
           {doc && (
             <>
@@ -1438,6 +1735,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
                 </button>
               ))}
               <button onClick={startSigning} aria-label="Sign" title="Add a signature"><Icon name="signature" size={16} /><span>Sign</span></button>
+              <button onClick={() => { setInspectorOpen(false); setHistoryOpen(false); setAiOpen(false); setQuickOpen(true); }} aria-label="Quick tasks" title="Quick tasks"><Icon name="grid" size={16} /><span>Quick tasks</span></button>
               <button className={contentEditing ? "on edit-mode-toggle" : "edit-mode-toggle"} aria-pressed={contentEditing}
                 aria-label={contentEditing ? "Exit edit mode" : "Edit mode"} title={contentEditing ? "Exit edit mode" : "Edit existing text and images"}
                 onClick={() => contentEditing ? leaveEditMode() : chooseTool("select", true)}>
@@ -1485,11 +1783,12 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
                 : []),
               { kind: "action", icon: "settings", label: "Settings", shortcut: keys("Ctrl ,"), onSelect: () => setDialog("settings") },
               { kind: "action", icon: "keyboard", label: "Keyboard shortcuts", shortcut: "?", onSelect: () => setDialog("shortcuts") },
-              { kind: "action", icon: "info", label: "About Folio", onSelect: () => setDialog("about") },
+              { kind: "action", icon: "info", label: "About DocMark", onSelect: () => setDialog("about") },
             ]}
           />
         </div>
       </header>
+      {!focus && <MenuBar menus={menuGroups} />}
       {!focus && multipleTabs && <DocumentTabBar tabs={tabs} tabKey={tabKey} />}
 
       <div className="body" id="reader-panel" role={!focus && multipleTabs ? "tabpanel" : undefined}
@@ -1505,6 +1804,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
             onToggleBookmark={n => markupRef.current!.toggleBookmark(n)}
             draft={pageDraft}
             onDraft={setPageDraft}
+            onImport={source => insertedPdfs.current.add(source)}
             onSaveDraft={download}
               onExportPages={exportPages}
             onOpenCopy={pageDraft?.copy ? () => {
@@ -1700,6 +2000,8 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
           onOpen={(v, blob) => tabs.open([{ kind: "blob", name: v.name, blob }])}
           onDownload={(v, blob) => saveBlob(blob, v.name.replace(/\.pdf$/i, "") + ` (v${v.number}).pdf`)}
           onClose={() => setHistoryOpen(false)} />}
+        {doc && quickOpen && !focus && <QuickTasks tasks={quickTasks} onClose={() => setQuickOpen(false)} />}
+        {doc && inspectorOpen && !focus && <Inspector name={doc.name} pages={numPages} page={page} size={doc.size} encrypted={!!doc.password} tool={contentEditing ? "Edit" : tool} onClose={() => setInspectorOpen(false)} />}
         {doc && aiOpen && !focus && (
           <AiPanel
             key={`${doc.sourceId ?? doc.id}:${doc.password ? 0 : chatGeneration}`}
@@ -1717,7 +2019,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       </div>
 
       {!doc && <Welcome active={active} onPick={pickFile} onOpenUrl={() => openUrlDialog()} onOpenRecent={file => tabs.open([{ kind: "blob", name: file.name, blob: file.data, recentId: file.id }])}
-        onSample={() => tabs.open([{ kind: "sample", name: "Folio sample.pdf" }])} loading={loading} />}
+        onSample={() => tabs.open([{ kind: "sample", name: "DocMark sample.pdf" }])} loading={loading} />}
 
       {loading && doc && <div className="loading-bar" />}
 
@@ -1744,6 +2046,11 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         onPrint={() => { printPdfBytes(printCopy.bytes); setPrintCopy(null); }} onClose={() => setPrintCopy(null)} />}
       {dialog === "shortcuts" && <ShortcutsDialog onClose={() => setDialog(null)} />}
       {dialog === "about" && <AboutDialog onClose={() => setDialog(null)} />}
+      {paletteOpen && <CommandPalette commands={paletteCommands} onClose={() => setPaletteOpen(false)} />}
+      {toolDialog === "compress" && <CompressDialog onClose={() => setToolDialog(null)} onSubmit={preset => { setToolDialog(null); void runCompress(preset); }} />}
+      {(toolDialog === "protect" || toolDialog === "unlock" || toolDialog === "change") && <PasswordToolDialog mode={toolDialog} onClose={() => setToolDialog(null)} onSubmit={(current, next) => { const mode = toolDialog; setToolDialog(null); void runPassword(mode, current, next); }} />}
+      {(toolDialog === "extract" || toolDialog === "split") && doc && <RangeDialog title={toolDialog === "extract" ? "Extract pages" : "Split by range"} pageCount={numPages} onClose={() => setToolDialog(null)} onSubmit={range => { const mode = toolDialog; setToolDialog(null); void runRange(mode, range); }} />}
+      {toolDialog === "stamp" && <StampDialog onClose={() => setToolDialog(null)} onSubmit={(kind, text) => { setToolDialog(null); void runStamp(kind, text); }} />}
       {(dialog === "settings" || dialog === "ai-settings") && <SettingsDialog initialSection={dialog === "ai-settings" ? "Ask AI" : "General"}
         theme={theme} onTheme={setThemeTo} night={night} onNight={setNightTo}
         scanLanguages={scanLanguages} onScanLanguages={next => {
@@ -1776,7 +2083,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       {updateVersion && (
         <div className="update-card" role="status">
           <div>
-            <strong>Folio {updateVersion} is ready</strong>
+            <strong>DocMark {updateVersion} is ready</strong>
             <span>Restart to update. Installation on close follows your auto-update setting.</span>
           </div>
           <button

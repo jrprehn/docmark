@@ -1,6 +1,6 @@
-# Working on Folio (notes for AI coding agents and maintainers)
+# Working on DocMark (notes for AI coding agents and maintainers)
 
-Folio ships for **Windows, macOS, and Linux from one codebase**. Every change and every release must reach all three.
+DocMark ships for **Windows, macOS, and Linux from one codebase**. Every change and every release must reach all three.
 
 ## Releasing: one way only
 
@@ -37,7 +37,7 @@ Folio ships for **Windows, macOS, and Linux from one codebase**. Every change an
 | Windows portable | none (download again) |
 | macOS | electron-updater reads `latest-mac.yml`; installs itself only when built with the Developer ID secrets (see SIGNING.md), otherwise shows a download link |
 | Linux AppImage | electron-updater reads `latest-linux.yml`, replaces itself |
-| Linux .deb | apt: the package adds Folio's signed repository (`Packages`/`InRelease` on each release, signed with the `APT_SIGNING_KEY` secret) |
+| Linux .deb | apt: the package adds DocMark's signed repository (`Packages`/`InRelease` on each release, signed with the `APT_SIGNING_KEY` secret) |
 
 All of these files are produced by the release build and published together; `scripts/check-release.mjs` lists them.
 
@@ -58,7 +58,7 @@ All of these files are produced by the release build and published together; `sc
 Match the surrounding code: comments explain why, not what; user-facing text is plain and short. Run
 `npx tsc --noEmit`, `npm run build`, and `npm run smoke` before committing.
 
-To check a change in the running app, use `npm run smoke` (extend it if it doesn't cover your change). It runs Folio
+To check a change in the running app, use `npm run smoke` (extend it if it doesn't cover your change). It runs DocMark
 without a visible window (off-screen on Windows and Linux, never shown on macOS) and leaves the clipboard alone, so it
 doesn't interrupt whoever is using the computer. A new script that launches Electron gets the binary from
 `scripts/electron-path.mjs`, which keeps a hidden run out of the Dock on macOS. Don't open a visible window
