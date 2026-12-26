@@ -63,7 +63,7 @@ try {
     await page.evaluate(() => localStorage.setItem("folio:ai-provider", "claude"));
     await page.getByRole("tab", { name: /Pages/ }).click();
     await page.getByRole("button", { name: "Ask AI", exact: true }).click();
-    await page.locator('[aria-label="Ask AI"] textarea').fill("What can I do with this document in Folio? Keep it short.");
+    await page.locator('[aria-label="Ask AI"] textarea').fill("What can I do with this document in DocMark? Keep it short.");
     await page.keyboard.press("Enter");
     await page.locator('[aria-label="Stop"]').waitFor({ timeout: 30_000 });
     await page.locator('[aria-label="Stop"]').waitFor({ state: "detached", timeout: 180_000 });

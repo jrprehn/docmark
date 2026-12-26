@@ -67,8 +67,8 @@ test("only manifest files from the correct platform directory can be published",
   const mac = path.join(folder, "folio-macos");
   const win = path.join(folder, "folio-windows");
   const files = releaseFiles(folder);
-  assert.ok(files.includes(path.join(mac, "Folio-mac.zip.blockmap")));
-  assert.ok(files.includes(path.join(mac, "Folio-mac.dmg.blockmap")));
+  assert.ok(files.includes(path.join(mac, "DocMark-mac.zip.blockmap")));
+  assert.ok(files.includes(path.join(mac, "DocMark-mac.dmg.blockmap")));
   writeFileSync(path.join(mac, "unrelated.exe"), "");
   assert.throws(() => releaseFiles(folder));
   rmSync(path.join(mac, "unrelated.exe"));

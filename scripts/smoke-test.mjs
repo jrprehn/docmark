@@ -60,7 +60,7 @@ async function checkStaysHidden() {
       onScreen: BrowserWindow.getAllWindows().filter((w) => w.isVisible() && onDisplay(w.getBounds())).length };
   });
   assert.deepEqual(seen, { dockIcon: false, inFront: false, onScreen: 0 }, "the hidden test run showed up on macOS");
-  // The Dock makes room for an ordinary app as it starts, before Folio can say otherwise, so the run has to have
+  // The Dock makes room for an ordinary app as it starts, before DocMark can say otherwise, so the run has to have
   // started from an app that macOS treats as an agent (see electron-path.mjs).
   const plist = path.join(await app.evaluate(() => process.execPath), "..", "..", "Info.plist");
   assert.equal(spawnSync("/usr/bin/plutil", ["-extract", "LSUIElement", "raw", plist], { encoding: "utf8" }).stdout.trim(), "true",
@@ -85,7 +85,7 @@ try {
   assert.equal(await whatsNew.count(), 0, "a fresh install opens straight to the library");
   assert.equal(await page.evaluate(() => localStorage.getItem("folio:last-opened-version")), installed);
 
-  // An older profile has a sidebar preference but has never recorded its Folio version.
+  // An older profile has a sidebar preference but has never recorded its DocMark version.
   await page.evaluate(() => localStorage.removeItem("folio:last-opened-version"));
   await page.reload();
   await whatsNew.getByRole("heading", { name: "DocMark " + installed, exact: true }).waitFor();
@@ -597,7 +597,7 @@ try {
   await newer.click();
   assert.deepEqual(await summaries.allTextContents(), firstPage);
   assert.equal(await whatsNew.getByRole("link", { name: "View releases on GitHub" }).getAttribute("href"),
-    "https://github.com/Forward-Future/folio-releases/releases");
+    "https://github.com/jrprehn/docmark/releases");
   await page.keyboard.press("Escape");
   await page.getByRole("dialog", { name: "Settings" }).waitFor();
   await page.keyboard.press("Escape");
@@ -812,7 +812,7 @@ try {
   await page.getByRole("button", { name: "Cancel" }).click();
   console.log("ok  organized thumbnails keep each page's shape:", rows.map((r) => `page ${r.page} ${Math.round(r.width)}x${Math.round(r.height)}`).join(", "));
 
-  // A Word document opens converted to PDF (by Word, LibreOffice, or Folio itself, whichever the computer has),
+  // A Word document opens converted to PDF (by Word, LibreOffice, or DocMark itself, whichever the computer has),
   // and the PDF is saved next to it. Opening the document again reuses that PDF.
   const folder = mkdtempSync(path.join(tmpdir(), "folio-word-"));
   const docx = path.join(folder, "Quarterly report.docx");
@@ -858,7 +858,7 @@ try {
   await page.keyboard.press("Escape");
   console.log("ok  a pasted link waits in Open from URL");
 
-  // Questions Folio asks in the main process are answered here, and links are recorded instead of reaching the browser.
+  // Questions DocMark asks in the main process are answered here, and links are recorded instead of reaching the browser.
   await app.evaluate(({ dialog, shell }) => {
     const check = globalThis.folioCheck = { asked: [], opened: [], answer: 1 };
     dialog.showMessageBox = async (_window, options) => { check.asked.push(options.message); return { response: check.answer }; };
@@ -870,7 +870,7 @@ try {
     return app.evaluate(() => globalThis.folioCheck);
   };
 
-  // A link from a document opens in the browser only after the user has seen where it goes; Folio's own links just open.
+  // A link from a document opens in the browser only after the user has seen where it goes; DocMark's own links just open.
   await page.evaluate(() => window.open("https://example.com/invoice", "_blank"));
   assert.deepEqual(await settled(1), { asked: ["Open example.com in your browser?"], opened: [], answer: 1 });
   await answer(0);

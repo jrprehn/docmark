@@ -1,4 +1,4 @@
-// Checks that a published Folio release is complete for every platform: all installers are attached, and every
+// Checks that a published DocMark release is complete for every platform: all installers are attached, and every
 // update feed (Windows, macOS, Linux AppImage, and the apt repository) offers that same version.
 //
 //   node scripts/check-release.mjs            # the latest release
@@ -8,20 +8,20 @@
 // publishing and by the daily "Release check" workflow.
 import { pathToFileURL } from "node:url";
 
-export const RELEASES_REPO = "Forward-Future/folio-releases";
+export const RELEASES_REPO = "jrprehn/docmark";
 
 /** The files produced by each release job, and the update feeds whose versions must match the release. */
 export const RELEASE_ARTIFACTS = {
   "folio-windows": [
-    { name: "Folio-Setup.exe" }, { name: "Folio-Setup.exe.blockmap" }, { name: "Folio-Portable.exe" },
+    { name: "DocMark-Setup.exe" }, { name: "DocMark-Setup.exe.blockmap" }, { name: "DocMark-Portable.exe" },
     { name: "latest.yml", feed: "yaml" },
   ],
   "folio-macos": [
-    { name: "Folio-mac.dmg" }, { name: "Folio-mac.dmg.blockmap" }, { name: "Folio-mac.zip" },
-    { name: "Folio-mac.zip.blockmap" }, { name: "latest-mac.yml", feed: "yaml" },
+    { name: "DocMark-mac.dmg" }, { name: "DocMark-mac.dmg.blockmap" }, { name: "DocMark-mac.zip" },
+    { name: "DocMark-mac.zip.blockmap" }, { name: "latest-mac.yml", feed: "yaml" },
   ],
   "folio-linux": [
-    { name: "Folio-linux-x86_64.AppImage" }, { name: "Folio-linux-amd64.deb" }, { name: "latest-linux.yml", feed: "yaml" },
+    { name: "DocMark-linux-x86_64.AppImage" }, { name: "DocMark-linux-amd64.deb" }, { name: "latest-linux.yml", feed: "yaml" },
     { name: "Packages", feed: "apt" }, { name: "Packages.gz" }, { name: "Release" }, { name: "InRelease" }, { name: "Release.gpg" },
   ],
 };

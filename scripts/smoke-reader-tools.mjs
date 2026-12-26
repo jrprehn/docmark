@@ -510,7 +510,7 @@ async function checkContentEditing(app, page, folder, shots) {
   assert.equal(await app.evaluate(() => globalThis.folioReordered), "completed");
   await page.window.waitForFunction(() => document.title.startsWith("Text runs (edited).pdf"));
   await page.locator('.page[data-page-number="1"] .textLayer').getByText("A tour of Folio", { exact: true }).waitFor();
-  console.log("ok  fragmented embedded-font text in Folio's sample edits as a line and reopens in the reader");
+  console.log("ok  fragmented embedded-font text in DocMark's sample edits as a line and reopens in the reader");
 }
 
 async function checkRightToLeftEditing(app, page, shots) {
@@ -539,7 +539,7 @@ async function checkRightToLeftEditing(app, page, shots) {
   const sheet = page.locator('.page[data-page-number="1"]');
   const latin = sheet.getByRole("button", { name: "Latin", exact: true });
   const input = sheet.getByRole("textbox", { name: "Edit text on page" });
-  const message = page.getByText(/Folio can.t edit right-to-left text/);
+  const message = page.getByText(/DocMark can.t edit right-to-left text/);
   await latin.waitFor();
   // PDFium may hand the Hebrew back in either order, so find the run by its lock, not its label.
   const locked = sheet.locator(".folio-content-target[data-locked]");

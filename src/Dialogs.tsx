@@ -58,7 +58,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
     <div className="about-update">
       {!desktop && <p>Documents and reading preferences stay on this device.</p>}
       {info?.mode === "portable" && <p className="search-hint">Use the Setup installer for automatic updates and a single installed copy.</p>}
-      {info?.mode === "package" && <p className="search-hint">New versions arrive with your system's software updates (apt).</p>}
+      {info?.mode === "package" && <p className="search-hint">Install a newer .deb to update. DocMark does not add an apt repository.</p>}
       <div className="form-actions">
         {desktop && <button className="btn ghost" onClick={() => {
           void desktop.openInstallation().then(message => setError(message || null)).catch(() => setError("Couldn't open the installation folder."));

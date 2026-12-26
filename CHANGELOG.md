@@ -1,5 +1,7 @@
 # Changelog
 
+DocMark is forked from MIT-licensed Folio. Release notes below describe earlier Folio versions.
+
 ## 1.16.1
 
 - In **Pages**, Ctrl-click thumbnails (⌘-click on macOS) to select pages, or Shift-click for a range. Right-click a selected thumbnail to save those pages as a new PDF.

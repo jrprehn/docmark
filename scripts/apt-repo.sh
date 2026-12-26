@@ -14,7 +14,7 @@ old_keyring_sha256=0db7d3c67250b9fe85b973caa32a686945bfc49f5a4c84848ce592e6ae103
 # this to $successor together with the protected secret. Both public keys can remain installed.
 signer=$old
 keyring="$repo/build/linux/folio-archive-keyring.gpg"
-deb=Folio-linux-amd64.deb
+deb=DocMark-linux-amd64.deb
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -27,12 +27,12 @@ if [[ $# == 0 ]]; then
   (cd "$metadata" && dpkg-scanpackages --multiversion . /dev/null > Packages)
   gzip -9nc "$metadata/Packages" > "$metadata/Packages.gz"
   (cd "$metadata" && apt-ftparchive \
-    -o APT::FTPArchive::Release::Origin="Folio" \
-    -o APT::FTPArchive::Release::Label="Folio" \
+    -o APT::FTPArchive::Release::Origin="DocMark" \
+    -o APT::FTPArchive::Release::Label="DocMark" \
     -o APT::FTPArchive::Release::Suite="stable" \
     -o APT::FTPArchive::Release::Codename="stable" \
     -o APT::FTPArchive::Release::Architectures="amd64" \
-    -o APT::FTPArchive::Release::Description="Folio PDF reader" \
+    -o APT::FTPArchive::Release::Description="DocMark PDF editor" \
     release . > "$work/Release")
   mv "$work/Release" "$metadata/Release"
 
@@ -82,7 +82,7 @@ gpgv --keyring "$work/signer.gpg" --output "$work/verified-Release" "$metadata/I
 cmp "$work/verified-Release" "$metadata/Release" || fail "InRelease and Release have different contents"
 gpgv --keyring "$work/signer.gpg" "$metadata/Release.gpg" "$metadata/Release"
 python3 "$repo/scripts/verify-apt-index.py" "$metadata" "$artifacts/$deb" "$repo/package.json"
-dpkg-deb --fsys-tarfile "$artifacts/$deb" | tar -xO ./opt/Folio/resources/folio-archive-keyring.gpg > "$work/packaged.gpg"
+dpkg-deb --fsys-tarfile "$artifacts/$deb" | tar -xO ./opt/DocMark/resources/folio-archive-keyring.gpg > "$work/packaged.gpg"
 cmp "$keyring" "$work/packaged.gpg" || fail "The .deb's keyring differs from the checked-in public keyring"
 
 if [[ $# == 0 ]]; then
