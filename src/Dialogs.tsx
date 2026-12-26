@@ -49,7 +49,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
     });
     return () => { cancelled = true; };
   }, [desktop]);
-  return <Modal title="About Folio" onClose={onClose}>
+  return <Modal title="About DocMark" onClose={onClose}>
     <dl className="info-list">
       <div><dt>Version</dt><dd>{info?.version ?? (desktop ? "Loading..." : "Browser edition")}</dd></div>
       <div><dt>Edition</dt><dd>{EDITIONS[info?.mode ?? ""] ?? (desktop ? "Development" : "Web")}</dd></div>

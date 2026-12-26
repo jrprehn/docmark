@@ -43,9 +43,8 @@ async function readWords(page: PDFPageProxy, worker: OcrWorker, signal: AbortSig
       else reject(new Error("Couldn't prepare the scan image."));
     }));
     signal.throwIfAborted();
-    const bytes = new Uint8Array(await png.arrayBuffer());
     signal.throwIfAborted();
-    const { data } = await worker.recognize(bytes, {}, { blocks: true, text: false });
+    const { data } = await worker.recognize(png, {}, { blocks: true, text: false });
     signal.throwIfAborted();
     const lines = (data.blocks ?? []).flatMap(block => block.paragraphs.flatMap(p => p.lines));
     return toItems(lines, viewport);

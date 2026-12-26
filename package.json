@@ -1,5 +1,5 @@
 {
-  "name": "folio-pdf-reader",
+  "name": "docmark",
   "private": true,
   "version": "1.16.1",
   "type": "module",
@@ -22,6 +22,7 @@
     "test:thumbnails": "node scripts/test-thumbnails.mjs"
   },
   "dependencies": {
+    "@neslinesli93/qpdf-wasm": "^0.3.1",
     "electron-updater": "^6.8.11",
     "jszip": "^3.10.2",
     "mammoth": "^1.13.0"
@@ -41,8 +42,8 @@
     "electron": "^45.2.3",
     "electron-builder": "^26.18.0",
     "fake-indexeddb": "^6.2.7",
-    "jsdom": "^29.1.1",
     "idb-keyval": "^6.3.0",
+    "jsdom": "^29.1.1",
     "katex": "^0.19.1",
     "mdast-util-from-markdown": "^2.1.0",
     "pdf-lib": "1.17.1",
@@ -59,17 +60,17 @@
     "vite": "^8.3.6",
     "vitest": "^4.1.12"
   },
-  "productName": "Folio",
-  "description": "A simple, clean PDF reader for Windows, macOS, and Linux",
+  "productName": "DocMark",
+  "description": "A general-purpose PDF editor for Mac and Windows",
   "license": "MIT",
-  "homepage": "https://github.com/Forward-Future/folio",
+  "homepage": "https://github.com/jrprehn/docmark",
   "bugs": {
-    "url": "https://github.com/Forward-Future/folio/issues"
+    "url": "https://github.com/jrprehn/docmark/issues"
   },
   "main": "electron/main.cjs",
   "build": {
-    "appId": "app.folio.reader",
-    "productName": "Folio",
+    "appId": "app.docmark.editor",
+    "productName": "DocMark",
     "electronLanguages": [
       "en-US"
     ],
@@ -96,11 +97,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Folio",
-      "artifactName": "Folio-Setup.exe"
+      "shortcutName": "DocMark",
+      "artifactName": "DocMark-Setup.exe"
     },
     "portable": {
-      "artifactName": "Folio-Portable.exe"
+      "artifactName": "DocMark-Portable.exe"
     },
     "fileAssociations": [
       {
@@ -114,8 +115,8 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "Forward-Future",
-        "repo": "folio-releases",
+        "owner": "jrprehn",
+        "repo": "docmark",
         "releaseType": "release"
       }
     ],
@@ -171,10 +172,10 @@
       ],
       "identity": "-",
       "hardenedRuntime": false,
-      "artifactName": "Folio-mac.${ext}"
+      "artifactName": "DocMark-mac.${ext}"
     },
     "dmg": {
-      "artifactName": "Folio-mac.dmg"
+      "artifactName": "DocMark-mac.dmg"
     },
     "linux": {
       "target": [
@@ -183,14 +184,14 @@
       ],
       "category": "Office",
       "icon": "build/icon.png",
-      "synopsis": "A simple, clean PDF reader",
+      "synopsis": "A general-purpose PDF editor",
       "maintainer": "Forward Future <748450+mberman84@users.noreply.github.com>",
       "mimeTypes": [
         "application/pdf",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "application/msword"
       ],
-      "executableName": "folio",
+      "executableName": "docmark",
       "syncDesktopName": true,
       "extraResources": [
         {
@@ -200,20 +201,20 @@
       ]
     },
     "appImage": {
-      "artifactName": "Folio-linux-x86_64.AppImage"
+      "artifactName": "DocMark-linux-x86_64.AppImage"
     },
     "deb": {
-      "artifactName": "Folio-linux-amd64.deb",
+      "artifactName": "DocMark-linux-amd64.deb",
       "afterInstall": "build/linux/after-install.tpl",
       "afterRemove": "build/linux/after-remove.tpl"
     }
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Forward-Future/folio.git"
+    "url": "https://github.com/jrprehn/docmark.git"
   },
   "author": "Forward Future",
-  "desktopName": "folio-pdf-reader.desktop",
+  "desktopName": "docmark.desktop",
   "overrides": {
     "katex": "$katex"
   }

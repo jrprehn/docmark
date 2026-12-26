@@ -1,7 +1,8 @@
-# Folio
+# DocMark
 
-A fast, clean PDF reader for Windows, macOS, and Linux. Read, highlight, annotate, sign, and ask AI about your
-documents. Free and open source, with no Folio account required.
+A general-purpose PDF editor for Mac and Windows, forked from Folio. Read, organize, combine, compress, convert, fill, stamp, and password-protect documents on this device. Free and open source, with no DocMark account required.
+
+DocMark keeps Folio's MIT license and original copyright notice. Everyday tools land first; certificate signing, send-for-signature, and Google Drive come later. Any future Drive access will be limited to files DocMark opens or creates.
 
 ![Folio with the Ask AI panel open, answering a question about the document with page citations](docs/screenshots/ask-ai.png)
 

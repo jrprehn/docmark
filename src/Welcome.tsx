@@ -44,7 +44,7 @@ function UpdateLine({ status }: { status: UpdateStatus }) {
         <>
           {" · "}
           <button className="link version-action" onClick={() => void desktop.openDownload()}>
-            Download Folio {status.version}
+            Download DocMark {status.version}
           </button>
         </>
       );
@@ -92,8 +92,8 @@ export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, loa
     <div className="welcome">
       <div className="welcome-inner">
         <div className="hero">
-          <h1>Read beautifully.</h1>
-          <p>A calm, fast PDF reader. Your files never leave this device.</p>
+          <h1>Edit PDFs on this device.</h1>
+          <p>A clean PDF editor for everyday jobs. Your files never leave this device.</p>
         </div>
 
         <button className="dropzone" onClick={onPick} disabled={loading}>
